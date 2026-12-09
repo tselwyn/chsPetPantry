@@ -72,13 +72,8 @@ function pet_form_errors($args) {
         $errors[] = 'Weight must be a number of pounds greater than 0.';
     }
 
-    // Years with at most one decimal place, e.g. 0.5 for a six-month-old
-    if ($args['age_years'] === '') {
-        $errors[] = 'Please enter the pet\'s age in years.';
-    } else if (!preg_match('/^(\d{1,2}(\.\d)?|\.\d)$/', $args['age_years'])
-            || (float) $args['age_years'] < PET_MIN_AGE_YEARS || (float) $args['age_years'] > PET_MAX_AGE_YEARS) {
-        $errors[] = 'Age must be a number of years from ' . PET_MIN_AGE_YEARS . ' to ' . PET_MAX_AGE_YEARS
-            . ', with at most one decimal place (for example 0.5 for six months).';
+    if (pet_parse_age_months($args['age_years']) === null) {
+        $errors[] = 'Enter age as years.months, from .1 through 40 (for example .6 or 1.11).';
     }
 
     // Spay/neuter and rabies are Yes, No, or Unknown (FR-029)
@@ -112,6 +107,7 @@ function pet_form_errors($args) {
  * null means today (FR-077).
  */
 function pet_from_form($id, $participant_id, $args, $status, $age_recorded_date = null) {
+    $months = pet_parse_age_months($args['age_years']);
     return new Pet(
         $id,
         $participant_id,
@@ -119,7 +115,7 @@ function pet_from_form($id, $participant_id, $args, $status, $age_recorded_date 
         $args['species'],
         $args['breed'] === '' ? null : $args['breed'],
         $args['sex'],
-        (float) $args['age_years'],
+        $months === null ? null : round($months / 12, 1),
         $args['weight_lbs'] === '' ? null : $args['weight_lbs'],
         $args['spay_neuter'],
         $args['rabies_status'],
@@ -131,7 +127,8 @@ function pet_from_form($id, $participant_id, $args, $status, $age_recorded_date 
         null,
         null,
         $args['special_medical_needs'] === '' ? null : $args['special_medical_needs'],
-        $age_recorded_date
+        $age_recorded_date,
+        $months
     );
 }
 
@@ -159,4 +156,12 @@ function pet_options($choices, $current) {
         $selected = ((string) $value === (string) $current) ? ' selected' : '';
         echo '<option value="' . hsc($value) . '"' . $selected . '>' . hsc($label) . '</option>';
     }
+}
+
+function pet_month_age_to_save($pet, $submitted_age) {
+    $months = pet_parse_age_months($submitted_age);
+    if ($months !== null && $months === $pet->get_current_age_months() && $pet->get_age_recorded_date()) {
+        return [pet_months_label($pet->get_age_months() ?? pet_legacy_age_months($pet->get_age_years())), $pet->get_age_recorded_date()];
+    }
+    return [$submitted_age, null];
 }

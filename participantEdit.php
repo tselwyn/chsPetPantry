@@ -722,7 +722,7 @@ require_once('header.php');
                         <tr>
                             <th>Name</th>
                             <th>Species</th>
-                            <th>Age (Years)</th>
+                            <th>Age (Years.Months)</th>
                             <th>Spay/Neuter</th>
                             <th>Rabies</th>
                             <th>Counseling</th>
@@ -735,7 +735,7 @@ require_once('header.php');
                         <tr<?php if ($medicalNeeds !== '') echo ' class="has-medical"' ?>>
                             <td><?php echo hsc($pet->get_name()) ?></td>
                             <td><?php echo hsc($pet->get_species()) ?></td>
-                            <td><?php echo hsc(pet_age_label($pet->get_current_age_years())) ?></td>
+                            <td><?php echo hsc($pet->get_age_display()) ?></td>
                             <td><?php echo hsc($pet->get_spay_neuter_status()) ?></td>
                             <td><?php echo hsc($pet->get_rabies_status()) ?></td>
                             <td>

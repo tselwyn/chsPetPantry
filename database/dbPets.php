@@ -26,7 +26,8 @@ function make_a_pet($result_row) {
         $result_row['counseling_date'],
         $result_row['counseled_by'],
         $result_row['special_medical_needs'] ?? null,
-        $result_row['age_recorded_date'] ?? null
+        $result_row['age_recorded_date'] ?? $result_row['age_recorded_on'] ?? null,
+        $result_row['age_months'] ?? null
     );
 }
 
@@ -51,6 +52,11 @@ function ensure_pet_age_date_column($con) {
         mysqli_query($con, 'UPDATE dbpets SET age_recorded_date = COALESCE(DATE(created_at), CURDATE()) '
             . 'WHERE age_years IS NOT NULL AND age_recorded_date IS NULL');
     }
+    $months = mysqli_query($con, "SELECT COUNT(*) AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dbpets' AND COLUMN_NAME = 'age_months'");
+    if (!$months) return false;
+    if (!(int) mysqli_fetch_assoc($months)['n']) {
+        if (!mysqli_query($con, 'ALTER TABLE dbpets ADD COLUMN age_months INT UNSIGNED DEFAULT NULL')) return false;
+    }
     return true;
 }
 
@@ -73,10 +79,10 @@ function pet_age_date_to_store($pet) {
 function add_pet($pet) {
 
     $query = 'INSERT INTO dbpets '
-        . '(participant_id, name, species, breed, sex, age_years, age_recorded_date, '
+        . '(participant_id, name, species, breed, sex, age_years, age_months, age_recorded_date, '
         . 'weight_lbs, spay_neuter_status, rabies_status, '
         . 'food_type, food_restriction, special_medical_needs, notes, status) '
-        . 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
+        . 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
 
     $args = [
         $pet->get_participant_id(),
@@ -85,6 +91,7 @@ function add_pet($pet) {
         $pet->get_breed(),
         $pet->get_sex(),
         $pet->get_age_years(),
+        $pet->get_age_months(),
         pet_age_date_to_store($pet),
         $pet->get_weight_lbs(),
         $pet->get_spay_neuter_status(),
@@ -106,7 +113,7 @@ function add_pet($pet) {
         if ($stmt) {
             mysqli_stmt_bind_param(
                 $stmt,
-                'issssdsdsssssss',
+                'issssdisdsssssss',
                 ...$args
             );
 
@@ -164,7 +171,7 @@ function get_pet_by_id($id) {
 function update_pet($pet) {
 
     $query = 'UPDATE dbpets SET name = ?, species = ?, breed = ?, sex = ?, '
-        . 'age_years = ?, age_recorded_date = ?, weight_lbs = ?, '
+        . 'age_years = ?, age_months = ?, age_recorded_date = ?, weight_lbs = ?, '
         . 'spay_neuter_status = ?, rabies_status = ?, food_type = ?, '
         . 'food_restriction = ?, special_medical_needs = ?, notes = ?, status = ? '
         . 'WHERE id = ?';
@@ -175,6 +182,7 @@ function update_pet($pet) {
         $pet->get_breed(),
         $pet->get_sex(),
         $pet->get_age_years(),
+        $pet->get_age_months(),
         pet_age_date_to_store($pet),
         $pet->get_weight_lbs(),
         $pet->get_spay_neuter_status(),
@@ -195,7 +203,7 @@ function update_pet($pet) {
         $stmt = mysqli_prepare($con, $query);
 
         if ($stmt) {
-            mysqli_stmt_bind_param($stmt, 'ssssdsdsssssssi', ...$args);
+            mysqli_stmt_bind_param($stmt, 'ssssdisdsssssssi', ...$args);
             $success = mysqli_stmt_execute($stmt);
             mysqli_stmt_close($stmt);
         }
@@ -492,18 +500,18 @@ function update_pet_with_counseling($pet, $counseling_provided, $user_id) {
         if (!ensure_pet_age_date_column($con)) throw new RuntimeException('Could not add age_recorded_date');
         mysqli_begin_transaction($con);
         $query = 'UPDATE dbpets SET name = ?, species = ?, breed = ?, sex = ?, '
-            . 'age_years = ?, age_recorded_date = ?, weight_lbs = ?, spay_neuter_status = ?, rabies_status = ?, '
+            . 'age_years = ?, age_months = ?, age_recorded_date = ?, weight_lbs = ?, spay_neuter_status = ?, rabies_status = ?, '
             . 'food_type = ?, food_restriction = ?, special_medical_needs = ?, notes = ?, status = ? '
             . 'WHERE id = ?';
         $stmt = mysqli_prepare($con, $query);
         if (!$stmt) throw new RuntimeException('Unable to prepare pet update');
         $args = [
             $pet->get_name(), $pet->get_species(), $pet->get_breed(), $pet->get_sex(),
-            $pet->get_age_years(), pet_age_date_to_store($pet), $pet->get_weight_lbs(), $pet->get_spay_neuter_status(),
+            $pet->get_age_years(), $pet->get_age_months(), pet_age_date_to_store($pet), $pet->get_weight_lbs(), $pet->get_spay_neuter_status(),
             $pet->get_rabies_status(), $pet->get_food_type(), $pet->get_food_restriction(),
             $pet->get_special_medical_needs(), $pet->get_notes(), $pet->get_status(), $pet->get_id()
         ];
-        mysqli_stmt_bind_param($stmt, 'ssssdsdsssssssi', ...$args);
+        mysqli_stmt_bind_param($stmt, 'ssssdisdsssssssi', ...$args);
         if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('Pet update failed');
         mysqli_stmt_close($stmt);
         if ($counseling_provided) {

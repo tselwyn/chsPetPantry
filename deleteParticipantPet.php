@@ -639,7 +639,7 @@ $lastDistributionDates = get_last_distribution_dates(array_merge(
                         <th>Name</th>
                         <th>Species</th>
                         <th>Breed</th>
-                        <th>Age (Years)</th>
+                        <th>Age (Years.Months)</th>
                         <th>Status</th>
                         <th></th>
                     </tr>
@@ -650,7 +650,7 @@ $lastDistributionDates = get_last_distribution_dates(array_merge(
                         <td><strong><?php echo htmlspecialchars($pet->get_name()); ?></strong></td>
                         <td><?php echo htmlspecialchars($pet->get_species()); ?></td>
                         <td><?php echo htmlspecialchars($pet->get_breed() ?? 'Not provided'); ?></td>
-                        <td><?php echo htmlspecialchars(pet_age_label($pet->get_current_age_years())); ?></td>
+                        <td><?php echo htmlspecialchars($pet->get_age_display()); ?></td>
                         <td><?php echo htmlspecialchars($pet->get_status()); ?></td>
                         <td class="pet-actions">
 
