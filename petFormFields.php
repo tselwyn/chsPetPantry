@@ -57,22 +57,19 @@
 </div>
 <div class="pet-field">
 <label for="age_years">
-            <em>* </em>Age (Years)
+            <em>* </em>Age (Years.Months)
         </label>
         <input
-            type="number"
+            type="text"
             id="age_years"
             name="age_years"
             required
-            min="<?php echo PET_MIN_AGE_YEARS ?>"
-            max="<?php echo PET_MAX_AGE_YEARS ?>"
-            step="0.1"
             inputmode="decimal"
-            placeholder="Ex. 3, or 0.5 for six months"
+            placeholder="Ex. .6 or 1.11"
             aria-describedby="age_years_help"
             value="<?php echo hsc($args['age_years']) ?>"
         >
-        <p id="age_years_help">Age today. It goes up automatically over time, so you only need to change it if it's wrong.</p>
+        <p id="age_years_help">Use .6 for six months or 1.11 for one year and eleven months. Age today. It goes up automatically over time, so you only need to change it if it's wrong.</p>
 </div>
 <div class="pet-field">
 <label for="weight_lbs">

@@ -39,7 +39,8 @@
 
     // Age today, counted up from when it was entered (FR-077)
     function report_pet_age($row) {
-        return pet_age_label(pet_current_age($row['age_years'], $row['age_recorded_date'] ?? null));
+        $months = isset($row['age_months']) ? (int) $row['age_months'] : pet_legacy_age_months($row['age_years'] ?? null);
+        return pet_months_label(pet_current_age_months($months, $row['age_recorded_date'] ?? null));
     }
 
     function report_money($value) {
@@ -318,7 +319,7 @@ function report_date($value) {
                 'Pet Name',
                 'Species',
                 'Breed',
-                'Age (Years)',
+                'Age (Years.Months)',
                 'Sex',
                 'Spayed/Neutered',
                 'Rabies',
@@ -377,7 +378,7 @@ function report_date($value) {
             'date_label' => '',
             'filters' => array('location'),
             'columns' => array('Participant', 'Phone', 'Location', 'Pet Name', 'Species',
-                'Sex', 'Age (Years)', 'Spayed/Neutered', 'Counseling Received'),
+                'Sex', 'Age (Years.Months)', 'Spayed/Neutered', 'Counseling Received'),
             'fetch' => 'get_pets_needing_spay_neuter_report',
             'row' => function ($pet) {
                 return array(
@@ -400,7 +401,7 @@ function report_date($value) {
             'date_label' => '',
             'filters' => array('location'),
             'columns' => array('Participant', 'Phone', 'Location', 'Pet Name', 'Species',
-                'Age (Years)', 'Rabies Current', 'Counseling Received'),
+                'Age (Years.Months)', 'Rabies Current', 'Counseling Received'),
             'fetch' => 'get_pets_needing_rabies_report',
             'row' => function ($pet) {
                 return array(

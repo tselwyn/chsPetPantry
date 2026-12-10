@@ -203,6 +203,20 @@ final class ImportParseTest extends TestCase
         $this->assertFalse(import_date('13/45/2026'));
     }
 
+    public function testModernAndLegacyAgeHeadersPreserveExactMonths(): void
+    {
+        foreach (['Age', 'Age (Years.Months)', 'Age (years)'] as $heading) {
+            $header = self::HEADER;
+            $header[8] = $heading;
+            $cases = $heading === 'Age (years)' ? ['0.5' => 6, '1.5' => 18] : ['.6' => 6, '0.10' => 10, '1.11' => 23, '1.10' => 22, '1.5' => 17, '1.12' => null];
+            $cases += ['11 mo' => 11, '1 yr 6 mo' => 18, '' => null];
+            foreach ($cases as $input => $expected) {
+                [$h] = $this->build($header, [['Ann', 'Lee', '1 Elm St', '5405550199', 'Empower', 'Max', 'Dog', 'Lab', $input, '45']]);
+                $this->assertSame($expected, $h['pets'][0]['age_months'], $heading . ': ' . $input);
+            }
+        }
+    }
+
     public function testBlankRowsAreSkipped(): void
     {
         [$map] = import_map_headers(self::HEADER);

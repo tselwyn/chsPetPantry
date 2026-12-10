@@ -44,7 +44,7 @@
                                                         <th>Name</th>
                                                         <th>Species</th>
                                                         <th>Breed</th>
-                                                        <th>Age (Years)</th>
+                                                        <th>Age (Years.Months)</th>
                                                         <th>Sex</th>
                                                         <th>Spayed/Neutered</th>
                                                         <th>Rabies Current</th>
@@ -53,7 +53,7 @@
                                                 </thead>
                                                 <tbody>';
             foreach ($pets as $pet) {
-                $age = pet_age_label($pet->get_current_age_years()); // counts up over time (FR-077)
+                $age = $pet->get_age_display(); // counts up over time (FR-077)
                 echo '
                                                     <tr>
                                                         <td>' . hsc($pet->get_name()) . '</td>

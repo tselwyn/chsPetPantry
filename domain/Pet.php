@@ -25,13 +25,14 @@ class Pet {
     private $counseling_date;
     private $counseled_by; // dbpersons id of the user who recorded the counseling
     private $special_medical_needs;
+    private $age_months;
     private $age_recorded_date; // date age_years was entered; the age counts up from it (FR-077)
 
     function __construct($id, $participant_id, $name, $species, $breed,
             $sex, $age_years, $weight_lbs,
             $spay_neuter_status, $rabies_status, $food_type, $food_restriction,
             $notes, $status, $counseling_status = 'No', $counseling_date = null,
-            $counseled_by = null, $special_medical_needs = null, $age_recorded_date = null) {
+            $counseled_by = null, $special_medical_needs = null, $age_recorded_date = null, $age_months = null) {
 
         $this->id = $id;
         $this->participant_id = $participant_id;
@@ -52,6 +53,7 @@ class Pet {
         $this->counseled_by = $counseled_by;
         $this->special_medical_needs = $special_medical_needs;
         $this->age_recorded_date = $age_recorded_date;
+        $this->age_months = $age_months === null ? null : (int) $age_months;
     }
 
     function get_id() {
@@ -134,6 +136,12 @@ class Pet {
         return $this->age_recorded_date;
     }
 
+    function get_age_months() { return $this->age_months; }
+    function get_current_age_months($today = null) {
+        return pet_current_age_months($this->age_months ?? pet_legacy_age_months($this->age_years), $this->age_recorded_date, $today);
+    }
+    function get_age_display() { return pet_months_label($this->get_current_age_months()); }
+
     // The pet's age today: the age entered plus the time since (FR-077)
     function get_current_age_years($today = null) {
         return pet_current_age($this->age_years, $this->age_recorded_date, $today);
@@ -176,5 +184,46 @@ function pet_age_label($age) {
     }
     $text = number_format((float) $age, 1, '.', '');
     return substr($text, -2) === '.0' ? substr($text, 0, -2) : $text;
+}
+// Parse CHS years.months notation without converting it to a float.
+// Returns null for invalid input; accepted range is 1 month through 40 years.
+function pet_parse_age_months($value) {
+    $text = trim((string) $value);
+    if (!preg_match('/^(?:([0-9]{1,2})(?:\.([0-9]{1,2}))?|\.([0-9]{1,2}))$/D', $text, $m)) {
+        return null;
+    }
+    $years = (int) ($m[1] ?? 0);
+    $months = (int) (($m[3] ?? '') !== '' ? $m[3] : ($m[2] ?? 0));
+    $total = $years * 12 + $months;
+    return $months <= 11 && $total >= 1 && $total <= 480 ? $total : null;
+}
+
+// Display total months as years.months, retaining two-digit month values.
+function pet_months_label($months) {
+    if ($months === null) return 'Unknown';
+    $months = (int) $months;
+    $years = intdiv($months, 12);
+    $remainder = $months % 12;
+    return (string) $years . ($remainder ? '.' . $remainder : '');
+}
+
+// Legacy decimal-year values are approximate; never reinterpret as years.months.
+function pet_legacy_age_months($years) {
+    return $years === null || $years === '' ? null : (int) round((float) $years * 12);
+}
+
+// Add completed calendar months since the age was recorded.
+function pet_current_age_months($months, $recorded_date, $today = null) {
+    if ($months === null) return null;
+    if (!$recorded_date) return (int) $months;
+    try {
+        $from = new DateTimeImmutable($recorded_date);
+        $to = new DateTimeImmutable($today ?? 'today');
+        if ($to < $from) return (int) $months;
+        $diff = $from->diff($to);
+        return (int) $months + 12 * $diff->y + $diff->m;
+    } catch (Exception $e) {
+        return (int) $months;
+    }
 }
 ?>
