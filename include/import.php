@@ -15,6 +15,7 @@
 
 require_once(dirname(__FILE__) . '/input-validation.php');
 require_once(dirname(__FILE__) . '/pet-form.php');
+require_once(dirname(__FILE__) . '/../domain/Pet.php');
 
 // Largest file and most data rows one import accepts
 define('IMPORT_MAX_FILE_BYTES', 5 * 1024 * 1024);
@@ -43,7 +44,7 @@ function import_columns() {
         'species' => 'Species',
         'breed' => 'Breed',
         'sex' => 'Sex',
-        'age_years' => 'Age (years)',
+        'age_months_input' => 'Age (Years.Months)',
         'weight_lbs' => 'Weight (lbs)',
         'spay_neuter' => 'Spayed/Neutered',
         'rabies_status' => 'Rabies Vaccinated',
@@ -60,7 +61,7 @@ function import_required_columns() {
 
 // Columns that describe a pet; a row with any of them filled in has a pet
 function import_pet_columns() {
-    return array('pet_name', 'species', 'breed', 'sex', 'age_years', 'weight_lbs',
+    return array('pet_name', 'species', 'breed', 'sex', 'age_years', 'age_months_input', 'weight_lbs',
         'spay_neuter', 'rabies_status', 'food_type', 'special_medical_needs', 'pet_notes');
 }
 
@@ -85,7 +86,7 @@ function import_header_aliases() {
         'species' => 'species', 'petspecies' => 'species', 'animal' => 'species',
         'breed' => 'breed',
         'sex' => 'sex', 'gender' => 'sex',
-        'age' => 'age_years', 'ageyears' => 'age_years', 'petage' => 'age_years',
+        'age' => 'age_months_input', 'ageyears' => 'age_years', 'petage' => 'age_months_input', 'ageyearsmonths' => 'age_months_input',
         'weight' => 'weight_lbs', 'weightlbs' => 'weight_lbs', 'petweight' => 'weight_lbs',
         'spayedneutered' => 'spay_neuter', 'spayneuter' => 'spay_neuter', 'spayed' => 'spay_neuter',
         'spayednuetered' => 'spay_neuter', 'spaynueter' => 'spay_neuter', 'nuetered' => 'spay_neuter',
@@ -153,7 +154,7 @@ function import_map_headers($headerRow) {
 
 // The column header a mapped field came from, for the preview
 function import_field_label($field) {
-    $columns = import_columns();
+    $columns = import_columns() + array('age_years' => 'Age (years)');
     if ($field === 'other_pets') return 'Other pets';
     if (strpos($field, ':') !== false) {
         list($species, $name) = explode(':', $field, 2);
@@ -212,7 +213,7 @@ function import_species($value) {
  * "6 mo", "8 weeks", "1 yr 6 mo", "2-3 yrs" (the middle, 2.5) or "< 1 yr"
  * (half, 0.5). Returns the text unchanged when it can't be read.
  */
-function import_age_years($value) {
+function import_age_years($value, $exactMonths = false) {
     $v = strtolower(trim($value));
     if ($v === '') return '';
     $under = false;
@@ -244,6 +245,7 @@ function import_age_years($value) {
         }
     }
     if ($under) $years = $years / 2;
+    if ($exactMonths) return $years > 0 && $years <= 40 ? max(1, (int) round($years * 12)) : null;
     $rounded = round($years, 1);
     // A puppy or kitten under five weeks still counts as the youngest age
     if ($rounded < PET_MIN_AGE_YEARS && $years > 0) $rounded = PET_MIN_AGE_YEARS;
@@ -568,16 +570,27 @@ function import_check_pet($values, $species, &$errors, &$warnings) {
     $breed = $values['breed'];
     if ($breed === '') $missing[] = 'breed';
 
-    $age = import_age_years($values['age_years']);
-    if ($age === '') {
+    $modern = ($values['age_months_input'] ?? '') !== '';
+    $rawAge = $modern ? $values['age_months_input'] : ($values['age_years'] ?? '');
+    $months = null;
+    if ($rawAge === '') {
         $missing[] = 'age';
-    } else if (!is_numeric($age) || (float) $age < PET_MIN_AGE_YEARS || (float) $age > PET_MAX_AGE_YEARS) {
-        $warnings[] = $label . 'age "' . $values['age_years'] . '" couldn\'t be read, so it was left blank (kept in the notes).';
-        $notes = import_add_note($notes, 'Age on sheet: ' . $values['age_years']);
-        $age = '';
-    } else if (preg_match('/[<\-]/', $values['age_years'])) {
-        $notes = import_add_note($notes, 'Age on sheet: ' . $values['age_years']);
+    } else {
+        if ($modern && is_numeric($rawAge)) {
+            $months = pet_parse_age_months($rawAge);
+        } else if (!$modern || preg_match('/[a-z]/i', $rawAge)) {
+            // Explicit units and legacy decimal years are converted before rounding.
+            $parsed = import_age_years($rawAge, true);
+            if (is_int($parsed)) $months = $parsed;
+        }
+        if ($months === null) {
+            $warnings[] = $label . 'age "' . $rawAge . '" couldn\'t be read, so it was left blank (kept in the notes).';
+            $notes = import_add_note($notes, 'Age on sheet: ' . $rawAge);
+        } else if (preg_match('/[<\-]/', $rawAge)) {
+            $notes = import_add_note($notes, 'Age on sheet: ' . $rawAge);
+        }
     }
+    $age = $months === null ? null : rtrim(rtrim(number_format($months / 12, 1, '.', ''), '0'), '.');
 
     $weight = import_weight($values['weight_lbs']);
     if ($weight === '') {
@@ -627,7 +640,8 @@ function import_check_pet($values, $species, &$errors, &$warnings) {
         'species' => $species,
         'breed' => $breed === '' ? null : $breed,
         'sex' => $sex,
-        'age_years' => $age === '' ? null : $age,
+        'age_years' => $age,
+        'age_months' => $months,
         'weight_lbs' => $weight === '' ? null : $weight,
         'spay_neuter_status' => $fixed['spay_neuter'],
         'rabies_status' => $fixed['rabies_status'],
@@ -825,7 +839,7 @@ function import_template_instructions($locations) {
         'For each pet fill in Pet Name, Species, Breed, Age and Weight where known. Anything missing is imported blank and listed under "Check later"; Edit Pet asks for it next time.',
         'Species: Dog, Cat or Other. Anything else (for example Rabbit) is saved as Other with the species in the pet notes.',
         'Sex: Male, Female or Unknown.',
-        'Age (years): a number such as 6 or 0.5. "6 mo" and "8 weeks" also work.',
+        'Age (Years.Months): enter 0.6 for 6 months, 1.10 for 1 year 10 months, or 3 for 3 years. Keep this column as text. Explicit units such as 6 mo also work.',
         'Weight (lbs): a number such as 45.',
         'Spayed/Neutered and Rabies Vaccinated: Yes, No or Unknown (blank means Unknown).',
         'Food Type: dry, wet or either (optional).',
@@ -857,7 +871,7 @@ function import_write_template($path, $locations) {
     $i = 0;
     foreach (import_columns() as $field => $label) {
         $label .= in_array($field, import_required_columns(), true) ? ' *' : '';
-        $textColumn = in_array($field, array('phone', 'zip'), true);
+        $textColumn = in_array($field, array('phone', 'zip', 'age_months_input'), true);
         $cols .= '<col min="' . ($i + 1) . '" max="' . ($i + 1) . '" width="' . max(12, strlen($label) + 4) . '" customWidth="1"'
             . ($textColumn ? ' style="2"' : '') . '/>';
         $header .= $cell($letter($i) . '1', $label, 1);

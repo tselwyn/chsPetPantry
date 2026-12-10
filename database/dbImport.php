@@ -16,9 +16,14 @@ function import_households($households) {
     $con = connect();
     $started = false;
     try {
-        if (!ensure_pet_age_date_column($con)) {
-            throw new RuntimeException('Could not add age_recorded_date');
-        }
+    // Reject invalid or oversized values instead of silently truncating them.
+    if (!mysqli_query($con, "SET SESSION sql_mode = CONCAT_WS(',', NULLIF(@@SESSION.sql_mode, ''), 'STRICT_ALL_TABLES')")) {
+        throw new RuntimeException('Could not enable strict SQL mode');
+    }
+
+    if (!ensure_pet_age_date_column($con)) {
+        throw new RuntimeException('Could not add age_recorded_date');
+    }
         mysqli_begin_transaction($con);
         $started = true;
 
@@ -26,8 +31,8 @@ function import_households($households) {
             . 'city, state, zip, phone, email, preferred_language, location, registration_date, status, alert, notes) '
             . "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Active', 0, ?)");
         $petStmt = mysqli_prepare($con, 'INSERT INTO dbpets (participant_id, name, species, breed, sex, age_years, '
-            . 'age_recorded_date, weight_lbs, spay_neuter_status, rabies_status, food_type, special_medical_needs, notes, status) '
-            . "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Active')");
+            . 'age_months, age_recorded_date, weight_lbs, spay_neuter_status, rabies_status, food_type, special_medical_needs, notes, status) '
+            . "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Active')");
         if (!$participantStmt || !$petStmt) {
             // Usually a local database missing a migration in sql/migrations/
             throw new RuntimeException('Could not prepare import statements: ' . mysqli_error($con));
@@ -56,9 +61,10 @@ function import_households($households) {
                 // Older records may have no age or weight: stored as NULL, not 0
                 $age = $pet['age_years'] === null || $pet['age_years'] === '' ? null : (float) $pet['age_years'];
                 $weight = $pet['weight_lbs'] === null || $pet['weight_lbs'] === '' ? null : (float) $pet['weight_lbs'];
-                $ageDate = $age === null ? null : $today;
-                mysqli_stmt_bind_param($petStmt, 'issssdsdsssss',
-                    $participantId, $pet['name'], $pet['species'], $pet['breed'], $pet['sex'], $age, $ageDate,
+                $months = array_key_exists('age_months', $pet) ? $pet['age_months'] : pet_legacy_age_months($age);
+                $ageDate = $months === null ? null : $today;
+                mysqli_stmt_bind_param($petStmt, 'issssdisdsssss',
+                    $participantId, $pet['name'], $pet['species'], $pet['breed'], $pet['sex'], $age, $months, $ageDate,
                     $weight, $pet['spay_neuter_status'], $pet['rabies_status'], $pet['food_type'],
                     $pet['special_medical_needs'], $pet['notes']);
                 if (!mysqli_stmt_execute($petStmt)) {

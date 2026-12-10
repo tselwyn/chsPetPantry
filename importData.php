@@ -182,7 +182,8 @@
     function import_pet_summary($pets) {
         if (!$pets) return 'No pets';
         return implode(', ', array_map(function ($pet) {
-            return $pet['name'] . ' (' . $pet['species'] . ')';
+            $months = array_key_exists('age_months', $pet) ? $pet['age_months'] : pet_legacy_age_months($pet['age_years'] ?? null);
+            return $pet['name'] . ' (' . $pet['species'] . ', age: ' . pet_months_label($months) . ')';
         }, $pets));
     }
 
@@ -332,7 +333,7 @@ require_once('header.php');
         <fieldset class="section-box mb-4">
             <h3 class="mt-2">Preview: <?php echo hsc($preview['file']) ?></h3>
             <div class="blue-div"></div>
-            <p class="import-intro">Nothing has been saved yet.</p>
+            <p class="import-intro">Nothing has been saved yet. Pet ages are shown as years.months.</p>
 
             <div class="import-summary">
                 <div class="import-stat"><strong><?php echo count($ready) ?></strong>new participant<?php echo count($ready) === 1 ? '' : 's' ?> with <?php echo $readyPets ?> pet<?php echo $readyPets === 1 ? '' : 's' ?> ready to import</div>

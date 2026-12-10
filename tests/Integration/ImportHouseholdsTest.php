@@ -71,6 +71,16 @@ final class ImportHouseholdsTest extends DatabaseTestCase
         $this->assertSame(['breed' => null, 'age_years' => null, 'age_recorded_date' => null, 'weight_lbs' => null], $pet);
     }
 
+    public function testExactAgeMonthsAreStored(): void
+    {
+        import_households([$this->household('Exact', [$this->petRow('Eleven', ['age_years' => '0.9', 'age_months' => 11])])]);
+        $con = $this->db();
+        $row = $con->query("SELECT age_months, age_recorded_date FROM dbpets WHERE name = 'Eleven'")->fetch_assoc();
+        $con->close();
+        $this->assertSame(11, (int) $row['age_months']);
+        $this->assertSame(date('Y-m-d'), $row['age_recorded_date']);
+    }
+
     public function testNothingIsSavedWhenAnyRowFails(): void
     {
         $participants = $this->rowCount('dbparticipants');
