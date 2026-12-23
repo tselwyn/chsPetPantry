@@ -461,6 +461,10 @@ require_once('header.php');
                             // Some live records have no registration date; strtotime(null) would show Dec 31, 1969
                             $registrationDate = $participant->get_registration_date();
                             $registered = $registrationDate ? date('M j, Y', strtotime($registrationDate)) : 'Not recorded';
+                            $phone = (string) $participant->get_phone();
+                            $phoneCell = $phone !== ''
+                                ? '<a href="tel:' . hsc($phone) . '" class="participant-link">' . formatPhoneNumber($phone) . '</a>'
+                                : 'Not recorded';
                             $toggle = 'data-pets-toggle aria-expanded="false" aria-controls="pets-' . $participantId . '"';
                             echo '
                                     <tr>
@@ -468,7 +472,7 @@ require_once('header.php');
                                         <td>' . hsc($participant->get_first_name()) . $alert . '</td>
                                         <td>' . hsc($participant->get_last_name()) . '</td>
                                         <td>' . hsc($participant->get_full_address()) . '</td>
-                                        <td><a href="tel:' . hsc($participant->get_phone()) . '" class="participant-link">' . formatPhoneNumber($participant->get_phone()) . '</a></td>
+                                        <td>' . $phoneCell . '</td>
                                         <td>' . hsc($participant->get_location()) . '</td>
                                         <td>' . hsc($participant->get_status()) . '</td>
                                         <td><button type="button" class="pet-count-toggle" ' . $toggle . ' aria-label="' . (int) $participant->get_pet_count() . ' active pets. Show pets">' . (int) $participant->get_pet_count() . '</button></td>

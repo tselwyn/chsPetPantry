@@ -491,7 +491,7 @@ $lastDistributionDates = get_last_distribution_dates(array_merge(
                         </td>
                         <td><?php echo htmlspecialchars(last_distribution_label($lastDistributionDates, (int) $participant->get_id())); ?></td>
                         <td><?php echo htmlspecialchars($participant->get_display_id()); ?></td>
-                        <td><?php echo htmlspecialchars($participant->get_street_address()); ?></td>
+                        <td><?php echo htmlspecialchars((string) $participant->get_street_address()); ?></td>
                         <td><?php echo htmlspecialchars($participant->get_status()); ?></td>
                         <td>
                             <a class="select-button"
@@ -534,7 +534,7 @@ $lastDistributionDates = get_last_distribution_dates(array_merge(
             </p>
 
             <p>
-                <?php echo htmlspecialchars($selectedParticipant->get_street_address()); ?>
+                <?php echo htmlspecialchars((string) $selectedParticipant->get_street_address()); ?>
             </p>
 
             <p>
