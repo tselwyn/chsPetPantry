@@ -458,7 +458,9 @@ require_once('header.php');
                             if (!$activeAlerts && $participant->get_alert()) {
                                 $alert = ' <span class="alert-flag">Flagged</span>';
                             }
-                            $registered = date('M j, Y', strtotime($participant->get_registration_date()));
+                            // Some live records have no registration date; strtotime(null) would show Dec 31, 1969
+                            $registrationDate = $participant->get_registration_date();
+                            $registered = $registrationDate ? date('M j, Y', strtotime($registrationDate)) : 'Not recorded';
                             $toggle = 'data-pets-toggle aria-expanded="false" aria-controls="pets-' . $participantId . '"';
                             echo '
                                     <tr>
